@@ -1,0 +1,199 @@
+/* MÀU SẮC VÀ KÍCH THƯỚC — có thể sửa trực tiếp tại GitHub */
+:root {
+  --background: #fff;
+  --ink: #263340;
+  --muted: #76808a;
+  --line: #d9dfe5;
+  --header: #f1f4f7;
+  --accent: #275f9d;
+  --row-height: 34px;
+  --font-size: 14px;
+  --page-width: 1450px;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font: var(--font-size)/1.45 Arial, sans-serif;
+  background: var(--background);
+  color: var(--ink);
+}
+button, input, select { font: inherit; }
+[hidden] { display: none !important; }
+button { cursor: pointer; }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.toolbar {
+  max-width: var(--page-width);
+  margin: auto;
+  padding: 20px 28px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  border-bottom: 1px solid var(--line);
+  position: sticky; top: 0; z-index: 3; background: var(--background);
+}
+h1 { font-size: 22px; margin: 0; letter-spacing: -.5px; }
+.toolbar p { color: var(--muted); margin: 5px 0 0; font-size: 12px; }
+button {
+  border: 1px solid var(--line);
+  padding: 8px 12px;
+  border-radius: 5px;
+  color: var(--ink);
+  background: white;
+  font-size: 13px;
+}
+button:hover { background: #f3f6f9; }
+button.primary { background: var(--accent); color: white; border-color: var(--accent); }
+button:disabled { opacity: .35; cursor: default; }
+main { max-width: var(--page-width); padding: 22px 28px 40px; margin: auto; }
+.person { margin-bottom: 34px; }
+.person h2 { font-size: 17px; margin: 0 0 8px; font-weight: 650; }
+.table-scroll { overflow-x: auto; }
+table { border-collapse: collapse; color: var(--ink); table-layout: fixed; width: 100%; }
+thead { background: var(--header); }
+th, td {
+  border: 1px solid var(--line);
+  height: var(--row-height);
+  padding: 6px 9px;
+  overflow-wrap: anywhere;
+  font-size: var(--font-size);
+}
+th { text-align: center; font-weight: 600; white-space: normal; }
+td { text-align: center; }
+td.numeric { text-align: right; font-variant-numeric: tabular-nums; }
+td[data-col="name"] { text-align: left; }
+tbody tr:hover td { background: #f7faff; }
+.summary-row { display: flex; justify-content: flex-end; margin: 10px 0 0; }
+.summary {
+  width: 275px;
+  min-width: 210px;
+  max-width: 100%;
+}
+.summary td { height: 29px; padding: 5px 10px; text-align: right; }
+.summary td:first-child { width: 48%; font-weight: 600; background: #fafbfc; }
+.summary tr:last-child td { background: #edf4ef; color: #235e3d; font-weight: 650; }
+dialog { width: min(640px, calc(100vw - 24px)); max-height: 90vh; border: 1px solid var(--line); padding: 0; border-radius: 8px; box-shadow: 0 10px 45px #16263935; overflow: auto; }
+dialog::backdrop { background: #17283e70; }
+.dialog-header { display: flex; justify-content: space-between; gap: 14px; padding: 18px; border-bottom: 1px solid var(--line); }
+.dialog-header h2 { font-size: 18px; margin: 0; }
+.dialog-header p { font-size: 12px; color: var(--muted); margin: 5px 0 0; }
+.close { font-size: 18px; line-height: 1; padding: 5px 9px; align-self: flex-start; }
+.column-list { padding: 12px 16px; }
+.col-row, .col-head { display: grid; grid-template-columns: 42px minmax(120px, 1fr) 72px 102px; gap: 8px; align-items: center; padding: 7px 2px; }
+.col-head { font-size: 11px; color: var(--muted); font-weight: 600; border-bottom: 1px solid var(--line); }
+.col-row { border-bottom: 1px solid #eef0f3; }
+.col-row input[type="text"], .col-row input[type="number"] { width: 100%; min-width: 0; padding: 7px; border: 1px solid var(--line); border-radius: 4px; }
+.col-row input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--accent); margin-left: 7px; }
+.col-actions { display: flex; gap: 3px; justify-content: flex-end; }
+.col-actions button { padding: 5px 7px; min-width: 27px; }
+.dialog-footer { padding: 12px 18px; display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; border-top: 1px solid var(--line); }
+.error { color: #b42318; margin: 0 18px 12px; font-size: 12px; }
+.error:empty { display: none; }
+@media (max-width: 650px) {
+  .toolbar { padding: 15px 12px; }
+  main { padding: 18px 12px; }
+  .toolbar h1 { font-size: 19px; }
+  th, td { padding: 6px; }
+  .col-row, .col-head { grid-template-columns: 28px minmax(85px, 1fr) 62px 91px; gap: 5px; }
+  .column-list { padding: 10px; }
+  .col-actions button { padding: 4px 6px; }
+}
+
+
+
+/* Bộ lọc và các nút thao tác — giữ bố cục gọn như bảng tính. */
+.toolbar-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.filter-label { font-size: 12px; color: var(--muted); }
+select { min-width: 135px; max-width: 240px; padding: 8px 28px 8px 10px; border: 1px solid var(--line); border-radius: 5px; background: white; color: var(--ink); }
+.person-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.person-header h2 { margin: 0; overflow-wrap: anywhere; }
+.person-header button, .row-button { padding: 5px 9px; font-size: 12px; }
+.person { scroll-margin-top: 100px; }
+.action-th, .action-td { width: 36px; padding: 2px !important; text-align: center !important; }
+.action-td button { border: 0; padding: 4px 7px; background: transparent; color: #8b919a; font-size: 17px; line-height: 1; }
+.action-td button:hover { color: #b42318; background: #fff1f0; }
+.summary-row { justify-content: flex-end; align-items: flex-start; gap: 10px; }
+.summary-row .add-row { margin-right: auto; }
+.person-form { padding: 18px; display: grid; gap: 8px; }
+.person-form label { font-size: 13px; font-weight: 600; display: block; }
+.person-form input { width: 100%; padding: 9px 11px; border: 1px solid var(--line); border-radius: 5px; margin: 0 0 7px; }
+.person-form .error { margin: 0; }
+button.danger { color: #b42318; border-color: #efd1d1; margin-right: auto; }
+.empty-state { padding: 22px 0; color: var(--muted); }
+@media (max-width: 650px) {
+  .toolbar { flex-direction: column; align-items: flex-start; gap: 10px; }
+  .toolbar-actions { gap: 6px; width: 100%; }
+  .toolbar-actions button { padding: 7px 8px; font-size: 12px; }
+  .toolbar-actions select { min-width: 95px; max-width: 135px; font-size: 12px; }
+  .filter-label { display: none; }
+  .person { scroll-margin-top: 135px; }
+}
+
+
+
+/* Bảng tổng kết độc lập cho từng người. */
+.person-title { display: flex; align-items: baseline; gap: 10px; }
+.row-count { color: var(--muted); font-size: 12px; white-space: nowrap; }
+.summary-panel { max-width: 100%; min-width: 0; flex: 0 1 auto; }
+.summary-tools { display: flex; align-items: center; justify-content: flex-end; gap: 5px; margin-bottom: 6px; }
+.summary-title { font-size: 12px; color: var(--muted); margin-right: auto; }
+.summary-tools button { padding: 4px 8px; min-height: 28px; }
+.summary-scroll { max-width: 100%; overflow-x: auto; }
+.summary-editable { max-width: none; min-width: 0; table-layout: fixed; }
+.summary-editable th, .summary-editable td { height: 31px; padding: 3px 6px; font-size: 13px; }
+.summary-editable th { background: var(--header); }
+.summary-editable td:first-child { width: auto; }
+.summary-editable tr:last-child td { background: white; color: var(--ink); font-weight: normal; }
+.summary-editable .balance-row td { background: #edf4ef !important; color: #235e3d !important; font-weight: 650 !important; }
+.summary-editable .summary-label-cell { background: #fafbfc; }
+.summary-editable .summary-label-cell input { text-align: right; font-weight: 600; }
+.summary-editable .summary-value-cell { text-align: right; }
+.summary-editable input { width: 100%; min-width: 0; padding: 4px 2px; font: inherit; border: 1px solid transparent; background: transparent; color: inherit; }
+.summary-editable input:hover { border-color: var(--line); }
+.summary-editable input:focus { border-color: var(--accent); background: white; outline: none; }
+.summary-colhead { display: flex; align-items: center; gap: 3px; }
+.summary-colhead input { text-align: center; }
+.summary-delete { flex-shrink: 0; padding: 1px 4px; border: none; background: none; color: #8b919a; font-size: 15px; line-height: 1.2; }
+.summary-delete:hover { color: #b42318; }
+@media (max-width: 650px) {
+  .summary-row { flex-direction: column; align-items: flex-end; }
+  .summary-row > .add-row { align-self: flex-start; }
+  .summary-panel { width: auto; max-width: 100%; }
+}
+
+
+
+/* Nút cột riêng bên cạnh tên từng người. */
+.person-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.person-title { flex-wrap: wrap; gap: 3px 10px; }
+.person-header { flex-wrap: wrap; }
+@media (max-width: 650px) { .person-actions button { padding: 5px 7px; } }
+
+
+
+/* Tô màu độc lập theo hàng và từng ô. */
+.paint-active { background: #e8f3ff !important; color: var(--accent) !important; border-color: #79a8d7 !important; }
+.paint-hint { padding: 7px 10px; border: 1px dashed #bdd3eb; background: #f1f7fd; color: #3b628e; font-size: 12px; margin: 0 0 8px; }
+.paintable { cursor: crosshair; }
+.paintable:hover, .paintable:focus-visible { outline: 2px solid #377dc1; outline-offset: -2px; }
+.paintable input[readonly] { cursor: crosshair; }
+.color-form { padding: 18px; display: grid; gap: 12px; }
+.color-form > label { font-weight: 600; font-size: 13px; }
+.color-form > select { width: 100%; max-width: none; }
+.color-option { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.color-option label { display: flex; align-items: center; gap: 7px; }
+.color-option input[type="checkbox"] { accent-color: var(--accent); width: 17px; height: 17px; }
+.color-option input[type="color"] { width: 70px; height: 35px; padding: 2px; border: 1px solid var(--line); border-radius: 4px; background: white; cursor: pointer; }
+.color-preview { border: 1px solid var(--line); border-radius: 5px; padding: 14px; text-align: center; font-weight: 650; }
+.color-form .error { margin: 0; }
+
+
+
+
+/* Chọn nhiều ô kiểu bảng tính. */
+.paint-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.paint-instruction { flex: 1 1 240px; }
+.paint-controls { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+.paint-controls button { font-size: 12px; padding: 6px 9px; white-space: nowrap; }
+.paintable, .paintable input[readonly] { user-select: none; -webkit-user-select: none; }
+.paint-selected { outline: 2px solid #16803c !important; outline-offset: -2px; box-shadow: inset 0 0 0 999px #2e945014; }
