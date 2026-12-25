@@ -1,0 +1,57 @@
+"use strict";
+const assert = require("node:assert/strict");
+const {test} = require("node:test");
+const { createServer } = require("../dev-server.cjs");
+const { getConfig, createSession, readSessionToken, requestSession, COOKIE_NAME } = require("../server/auth-session.cjs");
+const user = "admin-test", password = "test-only-password-for-unit-test", secret = "x".repeat(64);
+const credentials = { ADMIN_USERNAME:user, ADMIN_PASSWORD:password, SESSION_SECRET:secret };
+test("session cryptographic validation, expiry, duplicate cookies and secret/account rotation", () => {
+  const config = getConfig(credentials);
+  const time = 1720000000000;
+  const session = createSession(config, time);
+  assert.ok(readSessionToken(config, session.token, time));
+  assert.equal(readSessionToken(config, session.token, session.expiresAt), null);
+  assert.equal(readSessionToken(config, "not-a-token", time), null);
+  const [payload,sig] = session.token.split(".");
+  assert.equal(readSessionToken(config, payload+"."+(sig[0]==="A"?"B":"A")+sig.slice(1), time), null);
+  assert.equal(readSessionToken(getConfig({...credentials, ADMIN_PASSWORD:"another-test-password"}),session.token,time),null);
+  assert.equal(readSessionToken(getConfig({...credentials, SESSION_SECRET:"y".repeat(64)}),session.token,time),null);
+  const cookie = COOKIE_NAME+"="+session.token;
+  assert.ok(requestSession({headers:{cookie}},config,time));
+  assert.equal(requestSession({headers:{cookie:cookie+"; "+cookie}},config,time),null);
+  assert.equal(getConfig({}), null);
+});
+test("HTTP login, wrong credentials, invalid origin, cookie restore, logout and throttle", async t => {
+  Object.assign(process.env, credentials);
+  const server=createServer();
+  await new Promise(r=>server.listen(0,"127.0.0.1",r));
+  t.after(()=>{server.close();});
+  const base="http://127.0.0.1:"+server.address().port;
+  const get = cookie => fetch(base+"/api/auth",{headers:cookie?{cookie}:{}});
+  const post = (body, extra={}) => fetch(base+"/api/auth",{
+    method:"POST",headers:{"content-type":"application/json",origin:base,"x-bank-request":"1",...extra},body:JSON.stringify(body)});
+  let r=await get();
+  assert.deepEqual(await r.json(),{authenticated:false,configured:true});
+  assert.match(r.headers.get("cache-control"),/no-store/);
+  r=await post({action:"login",username:user,password:"wrong"}); assert.equal(r.status,401);
+  assert.equal(r.headers.get("set-cookie"),null);
+  r=await post({action:"login",username:user,password},{origin:"https://untrusted.example"});assert.equal(r.status,403);
+  r=await post({action:"login",username:user,password},{"x-bank-request":"0"});assert.equal(r.status,403);
+  r=await post({action:"login",username:user,password}); assert.equal(r.status,200);
+  const set = r.headers.get("set-cookie");
+  for (const flag of ["HttpOnly","Secure","SameSite=Strict","Path=/","Max-Age=86400"]) assert.ok(set.includes(flag));
+  assert.ok(set.startsWith(COOKIE_NAME+"="));
+  const cookie=set.split(";")[0]; const body=await r.json();
+  assert.equal(body.authenticated,true);assert.ok(body.expiresAt>Date.now()); assert.ok(!JSON.stringify(body).includes(password));
+  r=await get(cookie); assert.equal((await r.json()).authenticated,true);
+  r=await get(COOKIE_NAME+"=invalid");assert.equal((await r.json()).authenticated,false);
+  r=await post({action:"logout"},{cookie,origin:"https://untrusted.example"});assert.equal(r.status,403);
+  r=await post({action:"logout"},{cookie}); assert.equal((await r.json()).authenticated,false);
+  assert.match(r.headers.get("set-cookie"),/Max-Age=0/);
+  r=await get(); assert.equal((await r.json()).authenticated,false);
+  for(let i=0;i<8;i++) {r=await post({action:"login",username:user,password:"wrong"});assert.equal(r.status,401);}
+  r=await post({action:"login",username:user,password});assert.equal(r.status,429);
+  delete process.env.ADMIN_PASSWORD;
+  r=await get(cookie);assert.deepEqual(await r.json(),{authenticated:false,configured:false});
+  r=await post({action:"login",username:user,password});assert.equal(r.status,503);
+});

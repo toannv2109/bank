@@ -4,22 +4,27 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Sổ tiền gửi</title>
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="/style.css">
   
 </head>
-<body>
+<body data-mode="viewer">
   <header class="toolbar">
     <div>
-      <h1>Sổ tiền gửi</h1>
-      <p>Quản lý theo từng người</p>
+      <h1 id="pageTitle">Sổ tiền gửi</h1>
+      <p id="pageSubtitle">Xem thông tin theo từng người</p>
     </div>
     <div class="toolbar-actions">
       <label for="personFilter" class="filter-label">Xem:</label>
       <select id="personFilter"><option value="all">Tất cả</option></select>
+      <div class="admin-controls" id="adminControls" hidden>
       <button id="addPerson" class="primary">+ Thêm người</button>
       <button id="openColumns">⚙ Cột mặc định</button>
+      </div>
+      <button type="button" id="loginButton">Đăng nhập</button>
+      <button type="button" id="logoutButton" hidden>Đăng xuất</button>
     </div>
   </header>
+  <div class="auth-notice" id="authNotice" role="status" hidden></div>
   <main id="tables"></main>
   <dialog id="columnDialog" aria-labelledby="dialogTitle">
     <form method="dialog">
@@ -89,6 +94,26 @@
       </div>
     </form>
   </dialog>
-  <script src="app.js"></script>
+  <dialog id="loginDialog" aria-labelledby="loginTitle">
+    <form id="loginForm">
+      <div class="dialog-header">
+        <h2 id="loginTitle">Đăng nhập quản trị</h2>
+        <button type="button" class="close" id="closeLogin" aria-label="Đóng">×</button>
+      </div>
+      <div class="login-fields">
+        <label for="loginUsername">Tài khoản</label>
+        <input id="loginUsername" name="username" type="text" autocomplete="username" maxlength="100" required>
+        <label for="loginPassword">Mật khẩu</label>
+        <input id="loginPassword" name="password" type="password" autocomplete="current-password" maxlength="512" required>
+        <p class="error" role="alert" id="loginError"></p>
+      </div>
+      <div class="dialog-footer">
+        <button type="button" id="cancelLogin">Hủy</button>
+        <button type="submit" id="submitLogin" class="primary">Đăng nhập</button>
+      </div>
+    </form>
+  </dialog>
+  <script src="/app.js"></script>
+  <script src="/auth-client.js"></script>
 </body>
 </html>

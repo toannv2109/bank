@@ -1,0 +1,10 @@
+{
+  "name": "so-tien-gui-v9",
+  "private": true,
+  "version": "9.0.0",
+  "scripts": {
+    "test": "node --test tests/*.test.cjs",
+    "dev": "node --env-file-if-exists=.env.local dev-server.cjs"
+  },
+  "engines": { "node": "22.x" }
+}

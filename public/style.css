@@ -197,3 +197,21 @@ button.danger { color: #b42318; border-color: #efd1d1; margin-right: auto; }
 .paint-controls button { font-size: 12px; padding: 6px 9px; white-space: nowrap; }
 .paintable, .paintable input[readonly] { user-select: none; -webkit-user-select: none; }
 .paint-selected { outline: 2px solid #16803c !important; outline-offset: -2px; box-shadow: inset 0 0 0 999px #2e945014; }
+
+/* V8: bố cục người xem không có nút thao tác hay ô nhập. */
+.admin-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.viewer-link { display: inline-flex; align-items: center; padding: 7px 11px; border: 1px solid var(--line); background: white; border-radius: 5px; font-size: 13px; color: inherit; text-decoration: none; }
+.viewer-link:hover { background: #f4f7fa; }
+body[data-mode="viewer"] .summary-label-cell { text-align: right; font-weight: 600; }
+body[data-mode="viewer"] .summary-editable th { text-align: center; }
+
+/* V9 — login/logout nằm cùng thanh lọc, không làm thay đổi bảng. */
+#loginDialog { width: min(380px, calc(100vw - 24px)); }
+.login-fields { display: grid; gap: 8px; padding: 18px; }
+.login-fields label { font-weight: 600; font-size: 13px; }
+.login-fields input { width: 100%; min-width: 0; border: 1px solid var(--line); border-radius: 5px; padding: 10px 11px; margin-bottom: 6px; }
+.login-fields .error { margin: 0; }
+.auth-notice { max-width: var(--page-width); margin: 8px auto 0; padding: 8px 28px; color: #8b530a; font-size: 13px; }
+#logoutButton { white-space: nowrap; }
+body[data-mode="viewer"] #adminControls { display: none !important; }
+.demo-note { padding: 10px 28px; font-size: 13px; color: #805400; background: #fff6dd; border-bottom: 1px solid #ebd6a2; }

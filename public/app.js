@@ -33,6 +33,7 @@ const STORAGE_KEY = "bank-simple-columns-v1";
 const PEOPLE_KEY = "bank-simple-people-v1";
 
 const $ = id => document.getElementById(id);
+let IS_ADMIN = false; // Chỉ bật sau khi máy chủ xác nhận phiên đăng nhập.
 const clone = x => JSON.parse(JSON.stringify(x));
 const make = (tag, content, className) => {
   const el = document.createElement(tag);
@@ -178,6 +179,7 @@ function loadColorControls() {
   refreshColorPreview();
 }
 function openSelectedColorDialog() {
+  if (!IS_ADMIN) return;
   const targets = [...paintSelected].map(key => paintCells.get(key)).filter(Boolean);
   if (!targets.length) return;
   colorContext = { targets };
@@ -191,6 +193,7 @@ function closeColorDialog() {
   colorContext = null;
 }
 function applyColor(clear = false) {
+  if (!IS_ADMIN) return;
   if (!colorContext) return;
   const scope = $("colorScope").value;
   if (!clear && !$("useBackground").checked && !$("useForeground").checked) {
@@ -287,7 +290,7 @@ function decorateColorCell(cell, person, owner, columnKey, columnLabel, tableLab
   const style = effectiveFormat(owner, columnKey, tableOwner);
   if (style.bg) cell.style.setProperty("background-color", style.bg, "important");
   if (style.fg) cell.style.setProperty("color", style.fg, "important");
-  if (paintPersonId !== person.id) return;
+  if (!IS_ADMIN || paintPersonId !== person.id) return;
   const tableRows = tableLabel === "Tổng kết" ? person.summary.rows : person.rows;
   const tableColumns = tableLabel === "Tổng kết" ? person.summary.columns : person.columns.filter(c => c.visible);
   const rowKey = owner === tableOwner.headerFormat ? "header" : owner.id;
@@ -326,6 +329,7 @@ function finishPaintDrag() {
 }
 document.addEventListener("pointerup", finishPaintDrag);
 document.addEventListener("pointercancel", finishPaintDrag);
+if ($("colorScope")) {
 $("colorScope").onchange = loadColorControls;
 for (const id of ["useBackground","useForeground","backgroundColor","foregroundColor"]) {
   $(id).oninput = refreshColorPreview;
@@ -334,7 +338,9 @@ for (const id of ["useBackground","useForeground","backgroundColor","foregroundC
 $("closeColor").onclick = $("cancelColor").onclick = closeColorDialog;
 $("clearColor").onclick = () => applyColor(true);
 $("colorForm").onsubmit = e => { e.preventDefault(); applyColor(); };
+}
 function savePeople() {
+  if (!IS_ADMIN) return;
   try { localStorage.setItem(PEOPLE_KEY, JSON.stringify(people)); } catch (_) {}
 }
 function refreshFilter() {
@@ -353,6 +359,7 @@ function filteredPeople() {
   return selectedPerson === "all" ? people : people.filter(p => p.id === selectedPerson);
 }
 function showPersonDialog(id = "") {
+  if (!IS_ADMIN) return;
   editingPersonId = id;
   const p = people.find(x => x.id === id);
   $("personTitle").textContent = p ? "Sửa người" : "Thêm người";
@@ -369,14 +376,16 @@ function closePersonDialog() {
   $("personDialog").close();
   editingPersonId = "";
 }
-$("addPerson").onclick = () => showPersonDialog();
-$("closePerson").onclick = $("cancelPerson").onclick = closePersonDialog;
 $("personFilter").onchange = () => {
   selectedPerson = $("personFilter").value;
   render();
 };
+if ($("addPerson")) {
+$("addPerson").onclick = () => showPersonDialog();
+$("closePerson").onclick = $("cancelPerson").onclick = closePersonDialog;
 $("personForm").onsubmit = e => {
   e.preventDefault();
+  if (!IS_ADMIN) return;
   const name = $("personName").value.trim();
   if (!name) { $("personError").textContent = "Nhập tên người."; return; }
   if (people.some(p => p.id !== editingPersonId && p.name.toLocaleLowerCase("vi") === name.toLocaleLowerCase("vi"))) {
@@ -407,6 +416,7 @@ $("personForm").onsubmit = e => {
   render();
 };
 $("deletePerson").onclick = () => {
+  if (!IS_ADMIN) return;
   const p = people.find(x => x.id === editingPersonId);
   if (!p || !confirm("Xóa người " + p.name + " và toàn bộ các dòng của người này?")) return;
   people = people.filter(x => x.id !== p.id);
@@ -416,20 +426,25 @@ $("deletePerson").onclick = () => {
   render();
 };
 
+}
+
 function render() {
   refreshFilter();
   paintCells = new Map();
   paintToolbar = null;
   $("tables").replaceChildren();
   const shown = filteredPeople();
-  if (!shown.length) $("tables").append(make("div", "Chưa có người gửi. Chọn + Thêm người để bắt đầu.", "empty-state"));
+  if (!shown.length) $("tables").append(make("div", IS_ADMIN ? "Chưa có người gửi. Chọn + Thêm người để bắt đầu." : "Chưa có dữ liệu tiền gửi.", "empty-state"));
   for (const person of shown) {
     const visible = person.columns.filter(c => c.visible);
     const section = make("section", undefined, "person");
     section.id = "section-" + person.id;
     const personHeader = make("div", undefined, "person-header");
     const personTitle = make("div", undefined, "person-title");
-    personTitle.append(make("h2", person.name), make("span", person.rows.length + " hàng · " + visible.length + " cột", "row-count"));
+    personTitle.append(make("h2", person.name));
+    if (IS_ADMIN) personTitle.append(make("span", person.rows.length + " hàng · " + visible.length + " cột", "row-count"));
+    personHeader.append(personTitle);
+    if (IS_ADMIN) {
     const headerActions = make("div", undefined, "person-actions");
     const customize = make("button", "⚙ Cột riêng");
     customize.title = "Tùy chỉnh cột bảng khoản gửi của " + person.name;
@@ -448,15 +463,16 @@ function render() {
       render();
     };
     headerActions.append(customize, paint, edit);
-    personHeader.append(personTitle, headerActions);
+    personHeader.append(headerActions);
+    }
     section.append(personHeader);
-    if (paintPersonId === person.id) {
+    if (IS_ADMIN && paintPersonId === person.id) {
       section.append(renderPaintToolbar());
     }
     if (!person.headerFormat || typeof person.headerFormat !== "object") person.headerFormat = {};
     const wrap = make("div", undefined, "table-scroll");
     const table = make("table");
-    const tableWidth = visible.reduce((sum, c) => sum + c.width, 0) + 36;
+    const tableWidth = visible.reduce((sum, c) => sum + c.width, 0) + (IS_ADMIN ? 36 : 0);
     table.style.width = tableWidth + "px";
     section.style.width = tableWidth + "px";
     section.style.maxWidth = "100%";
@@ -472,12 +488,14 @@ function render() {
       decorateColorCell(th, person, person.headerFormat, column.key, column.label, "Tiền gửi", "Tiêu đề");
       headerRow.append(th);
     }
+    if (IS_ADMIN) {
     const actionCol = make("col");
     actionCol.style.width = "36px";
     cols.append(actionCol);
     const actionHead = make("th", "", "action-th");
     actionHead.setAttribute("aria-label", "Thao tác dòng");
     headerRow.append(actionHead);
+    }
     head.append(headerRow);
     const body = make("tbody");
     for (const item of person.rows) {
@@ -489,6 +507,7 @@ function render() {
         decorateColorCell(td, person, item, column.key, column.label, "Tiền gửi", "Hàng " + (person.rows.indexOf(item) + 1));
         row.append(td);
       }
+      if (IS_ADMIN) {
       const actions = make("td", undefined, "action-td");
       const del = make("button", "×");
       del.type = "button";
@@ -502,12 +521,13 @@ function render() {
       };
       actions.append(del);
       row.append(actions);
+      }
       body.append(row);
     }
     if (!person.rows.length) {
       const row = make("tr");
-      const cell = make("td", "Chưa có hàng. Chọn + Thêm hàng.");
-      cell.colSpan = visible.length + 1;
+      const cell = make("td", IS_ADMIN ? "Chưa có hàng. Chọn + Thêm hàng." : "Chưa có khoản gửi.");
+      cell.colSpan = visible.length + (IS_ADMIN ? 1 : 0);
       row.append(cell);
       body.append(row);
     }
@@ -516,10 +536,12 @@ function render() {
     section.append(wrap);
 
     const summaryRow = make("div", undefined, "summary-row");
+    if (IS_ADMIN) {
     const add = make("button", "+ Thêm hàng", "row-button add-row");
     add.title = "Thêm riêng một hàng vào bảng khoản gửi của " + person.name;
     add.onclick = () => { person.rows.push(createRow()); savePeople(); render(); };
     summaryRow.append(add);
+    }
     summaryRow.append(renderSummary(person));
     section.append(summaryRow);
     $("tables").append(section);
@@ -536,6 +558,8 @@ function renderSummary(person) {
   const panel = make("div", undefined, "summary-panel");
   const tools = make("div", undefined, "summary-tools");
   const label = make("span", "Tổng kết", "summary-title");
+  tools.append(label);
+  if (IS_ADMIN) {
   const addRow = make("button", "+ Hàng", "row-button");
   addRow.title = "Thêm hàng tổng kết của " + person.name;
   addRow.onclick = () => {
@@ -550,11 +574,12 @@ function renderSummary(person) {
     savePeople();
     render();
   };
-  tools.append(label, addRow, addCol);
+  tools.append(addRow, addCol);
+  }
   panel.append(tools);
   const wrap = make("div", undefined, "summary-scroll");
   const table = make("table", undefined, "summary summary-editable");
-  table.style.width = (data.columns.reduce((sum, c) => sum + c.width, 0) + 32) + "px";
+  table.style.width = (data.columns.reduce((sum, c) => sum + c.width, 0) + (IS_ADMIN ? 32 : 0)) + "px";
   const cols = make("colgroup");
   const head = make("thead");
   const header = make("tr");
@@ -564,6 +589,7 @@ function renderSummary(person) {
     cols.append(cg);
     const th = make("th");
     th.scope = "col";
+    if (IS_ADMIN) {
     const box = make("div", undefined, "summary-colhead");
     const name = make("input");
     name.type = "text";
@@ -597,15 +623,18 @@ function renderSummary(person) {
       box.append(remove);
     }
     th.append(box);
+    } else { th.textContent = col.label; }
     decorateColorCell(th, person, data.headerFormat, col.key, col.label, "Tổng kết", "Tiêu đề");
     header.append(th);
   }
+  if (IS_ADMIN) {
   const actionCol = make("col");
   actionCol.style.width = "32px";
   cols.append(actionCol);
   const actionHead = make("th", "", "action-th");
   actionHead.setAttribute("aria-label", "Xóa hàng tổng kết");
   header.append(actionHead);
+  }
   head.append(header);
   const body = make("tbody");
   for (const item of data.rows) {
@@ -613,7 +642,7 @@ function renderSummary(person) {
     if (item.metric === "balance") row.className = "balance-row";
     for (const col of data.columns) {
       const cell = make("td", undefined, col.key === "label" ? "summary-label-cell" : "summary-value-cell");
-      if (col.key === "label") {
+      if (IS_ADMIN && col.key === "label") {
         const input = make("input");
         input.type = "text";
         input.value = item.cells.label || "";
@@ -633,6 +662,7 @@ function renderSummary(person) {
       decorateColorCell(cell, person, item, col.key, col.label, "Tổng kết", item.cells.label || ("Hàng " + (data.rows.indexOf(item) + 1)));
       row.append(cell);
     }
+    if (IS_ADMIN) {
     const actions = make("td", undefined, "action-td");
     const del = make("button", "×");
     del.title = "Xóa hàng tổng kết";
@@ -642,12 +672,14 @@ function renderSummary(person) {
       data.rows = data.rows.filter(r => r.id !== item.id);
       savePeople(); render();
     };
-    actions.append(del); row.append(actions); body.append(row);
+    actions.append(del); row.append(actions);
+    }
+    body.append(row);
   }
   if (!data.rows.length) {
     const row = make("tr");
-    const cell = make("td", "Chọn + Hàng để thêm chỉ tiêu.");
-    cell.colSpan = data.columns.length + 1;
+    const cell = make("td", IS_ADMIN ? "Chọn + Hàng để thêm chỉ tiêu." : "Chưa có tổng kết.");
+    cell.colSpan = data.columns.length + (IS_ADMIN ? 1 : 0);
     row.append(cell); body.append(row);
   }
   table.append(cols, head, body);
@@ -703,6 +735,7 @@ function move(i, delta) {
   renderColumns();
 }
 function showColumnDialog(personId = "") {
+  if (!IS_ADMIN) return;
   const p = personId ? people.find(x => x.id === personId) : null;
   if (personId && !p) return;
   columnOwnerId = p ? p.id : "";
@@ -716,18 +749,22 @@ function showColumnDialog(personId = "") {
   renderColumns();
   $("columnDialog").showModal();
 }
+if ($("openColumns")) {
 $("openColumns").onclick = () => showColumnDialog();
 $("addColumn").onclick = () => {
+  if (!IS_ADMIN) return;
   draft.push({ key: "custom_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7),
     label: "Cột mới", width: 115, visible: true });
   renderColumns();
 };
 $("resetColumns").onclick = () => {
+  if (!IS_ADMIN) return;
   draft = clone(columnOwnerId ? columns : DEFAULT_COLUMNS);
   $("settingError").textContent = "";
   renderColumns();
 };
 $("saveColumns").onclick = () => {
+  if (!IS_ADMIN) return;
   if (!draft.some(c => c.visible)) {
     $("settingError").textContent = "Cần hiển thị ít nhất một cột.";
     return;
@@ -755,10 +792,37 @@ $("saveColumns").onclick = () => {
   render();
   $("columnDialog").close();
 };
+}
+// Trang xem cập nhật khi dữ liệu thay đổi ở tab khác trong cùng trình duyệt.
+window.addEventListener("storage", event => {
+  if (!IS_ADMIN && (event.key === PEOPLE_KEY || event.key === STORAGE_KEY || event.key === null)) {
+    columns = loadColumns();
+    people = loadPeople();
+    render();
+  }
+});
+// Auth-client chỉ gọi hàm này sau khi kiểm tra phiên với máy chủ.
+function setAdminMode(enabled) {
+  IS_ADMIN = enabled === true;
+  document.body.dataset.mode = IS_ADMIN ? "admin" : "viewer";
+  $("adminControls").hidden = !IS_ADMIN;
+  $("pageTitle").textContent = IS_ADMIN ? "Quản trị sổ tiền gửi" : "Sổ tiền gửi";
+  $("pageSubtitle").textContent = IS_ADMIN ? "Dữ liệu thử lưu trên trình duyệt này" : "Xem thông tin theo từng người";
+  $("loginButton").hidden = IS_ADMIN;
+  $("logoutButton").hidden = !IS_ADMIN;
+  paintPersonId = "";
+  paintMulti = false;
+  resetPaintSelection();
+  if (!IS_ADMIN) {
+    for (const id of ["columnDialog", "personDialog", "colorDialog"]) {
+      if ($(id)?.open) $(id).close();
+    }
+    editingPersonId = "";
+    columnOwnerId = "";
+    colorContext = null;
+    columns = loadColumns();
+    people = loadPeople();
+  }
+  render();
+}
 render();
-
-
-
-
-
-
