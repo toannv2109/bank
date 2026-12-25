@@ -215,3 +215,29 @@ body[data-mode="viewer"] .summary-editable th { text-align: center; }
 #logoutButton { white-space: nowrap; }
 body[data-mode="viewer"] #adminControls { display: none !important; }
 .demo-note { padding: 10px 28px; font-size: 13px; color: #805400; background: #fff6dd; border-bottom: 1px solid #ebd6a2; }
+
+.source-status { max-width: var(--page-width); margin: 0 auto; padding: 10px 28px 0; font-size: 12px; color: var(--muted); }
+.source-status[data-state="dirty"] { color: #9a5b07; }
+.source-status[data-state="error"] { color: #b42318; }
+.source-row-hint { font-size: 12px; color: var(--muted); margin-right: auto; align-self: flex-start; }
+#mappingDialog { width: min(800px,calc(100vw - 24px)); }
+.mapping-content { padding: 18px; display: grid; gap: 9px; }
+.mapping-content h3 { font-size: 14px; margin: 10px 0 0; }
+.mapping-content label { font-size: 13px; font-weight: 600; }
+.mapping-content input, .mapping-content select { width: 100%; min-width:0; padding: 8px; border: 1px solid var(--line); border-radius: 5px; background: white; color: inherit; }
+.mapping-grid { display:grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 10px; }
+.mapping-grid label { display:grid; gap:5px; align-content:start; }
+.mapping-inline { display:flex; gap:7px; align-items:center; flex-wrap:wrap; }
+.mapping-inline input { max-width:150px; }
+.map-cols { display:grid; gap:5px; }
+.map-col { display:grid; grid-template-columns: minmax(110px,1fr) minmax(150px,2fr); gap:8px; align-items:center; }
+.map-col .map-hidden { color: var(--muted); }
+.map-help { font-size: 12px; color: var(--muted); margin: 0; }
+.mapping-scroll { overflow:auto; max-width:100%; }
+.map-summary { table-layout:fixed; width:100%; min-width: 280px; }
+.map-summary th,.map-summary td { padding: 4px; font-size: 12px; }
+.map-summary th:first-child { width: 135px; }
+.map-summary input { padding:5px; text-transform:uppercase; }
+#mappingPreview table { min-width:400px; }
+#mappingPreview th,#mappingPreview td { font-size:12px; padding:5px; }
+@media(max-width:600px) { .mapping-grid { grid-template-columns: 1fr; } .mapping-content {padding:12px;} .source-status{padding:8px 14px 0;} .map-col{grid-template-columns: 1fr 1.4fr;} }

@@ -123,6 +123,7 @@
   };
   logout.onclick = async () => {
     if (busy) return;
+    if (typeof dashboardDirty !== "undefined" && dashboardDirty && !confirm("Đăng xuất sẽ bỏ các thay đổi chưa công bố. Tiếp tục?")) return;
     generation++;
     setBusy(true);
     try {

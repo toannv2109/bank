@@ -19,12 +19,16 @@
       <div class="admin-controls" id="adminControls" hidden>
       <button id="addPerson" class="primary">+ Thêm người</button>
       <button id="openColumns">⚙ Cột mặc định</button>
+      <button id="importV9">Nhập bố cục V9</button>
+      <button id="publishDashboard" class="primary" disabled>Lưu &amp; công bố</button>
       </div>
+      <button type="button" id="refreshDashboard" title="Tải dữ liệu Google Sheets">Làm mới</button>
       <button type="button" id="loginButton">Đăng nhập</button>
       <button type="button" id="logoutButton" hidden>Đăng xuất</button>
     </div>
   </header>
   <div class="auth-notice" id="authNotice" role="status" hidden></div>
+  <div class="source-status" id="sourceStatus" role="status">Đang tải dữ liệu Google Sheets…</div>
   <main id="tables"></main>
   <dialog id="columnDialog" aria-labelledby="dialogTitle">
     <form method="dialog">
@@ -94,6 +98,44 @@
       </div>
     </form>
   </dialog>
+  <dialog id="mappingDialog" aria-labelledby="mappingTitle">
+    <div class="dialog-header">
+      <div><h2 id="mappingTitle">Liên kết dữ liệu</h2><p>Chọn nguồn và cột tương ứng. Công thức vẫn ở Google Sheets.</p></div>
+      <button type="button" class="close" id="closeMapping" aria-label="Đóng">×</button>
+    </div>
+    <div class="mapping-content">
+      <label for="mapSheet">Sheet nguồn</label>
+      <select id="mapSheet"><option value="">Chọn sheet</option></select>
+      <div class="mapping-grid">
+        <label>Dòng tiêu đề<input id="mapHeaderRow" type="number" min="1" value="1"></label>
+        <label>Dòng dữ liệu đầu<input id="mapStartRow" type="number" min="2" value="2"></label>
+        <label>Dòng cuối (trống = tự động)<input id="mapEndRow" type="number" min="2" placeholder="Tự động"></label>
+      </div>
+      <div class="mapping-inline">
+        <button id="loadMapHeaders" type="button">Tải tiêu đề Sheet</button>
+        <button id="autoMapColumns" type="button">Map theo tên tiêu đề</button>
+        <button id="sequenceMapColumns" type="button">Map lần lượt A, B, C…</button>
+      </div>
+      <label for="mapKeyCol">Cột xác định dòng có dữ liệu (ví dụ Số tiền gửi)</label>
+      <select id="mapKeyCol"><option value="">Chọn cột</option></select>
+      <p class="map-help">Dòng trống ở cột này sẽ không xuất hiện, kể cả khi các cột công thức đã điền sẵn.</p>
+      <h3>Bảng tiền gửi</h3>
+      <div id="mapColumnList" class="map-cols"></div>
+      <h3>Bảng tổng kết</h3>
+      <div class="mapping-inline">
+        <input id="mapSummaryStart" type="text" placeholder="Ví dụ J2" aria-label="Ô bắt đầu vùng tổng kết">
+        <button id="mapSummaryRange" type="button">Map cả vùng từ ô này</button>
+      </div>
+      <div class="mapping-scroll"><div id="mapSummaryList"></div></div>
+      <p class="map-help">Nhập địa chỉ như K2, K3 cho từng ô; để trống nếu không liên kết. Giá trị luôn đọc từ Sheet đã chọn.</p>
+      <p id="mappingError" class="error" role="alert"></p>
+      <div id="mappingPreview" class="mapping-scroll"></div>
+    </div>
+    <div class="dialog-footer">
+      <button id="previewMapping" type="button">Xem trước</button>
+      <button id="applyMapping" type="button" class="primary">Áp dụng mapping</button>
+    </div>
+  </dialog>
   <dialog id="loginDialog" aria-labelledby="loginTitle">
     <form id="loginForm">
       <div class="dialog-header">
@@ -114,6 +156,7 @@
     </form>
   </dialog>
   <script src="/app.js"></script>
+  <script src="/dashboard-client.js"></script>
   <script src="/auth-client.js"></script>
 </body>
 </html>

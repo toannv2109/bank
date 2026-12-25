@@ -6,8 +6,9 @@ const context=vm.createContext({window:{addEventListener:(k,f)=>listeners[k]=f},
 const src=fs.readFileSync(__dirname+'/../public/app.js','utf8');
 vm.runInContext(src,context);
 assert.equal(vm.runInContext("IS_ADMIN",context),false);
-assert.equal(get("tables").children[0].children[0].children.length,1);
-vm.runInContext("setAdminMode(true)",context);
+assert.equal(get("tables").children.length,1);
+assert.equal(vm.runInContext("people.length",context),0);
+vm.runInContext("setAdminMode(true); DASHBOARD_READY=true; people=loadPeople(); render()",context);
 const run=s=>vm.runInContext(s,context);
 const section=(i=0)=>get('tables').children[i];
 const table=(i=0)=>section(i).children.find(el=>el.className==='table-scroll').children[0];
@@ -22,7 +23,7 @@ const submit=()=>get('colorForm').onsubmit(ev());
 const count=()=>run('paintSelected.size');
 const fill=val=>{get('backgroundColor').value=val;get('useBackground').checked=true;get('useForeground').checked=false;submit()};
 assert.equal(cell(0,0).onclick,undefined);
-section(0).children[0].children[1].children[1].onclick();
+section(0).children[0].children[1].children[2].onclick();
 assert.equal(count(),0);
 click(0,0);
 assert.equal(count(),1);
@@ -68,18 +69,18 @@ assert.equal(run('people[0].rows[1].format.bg'),'#ffd5d5');
 apply();get('colorScope').value='column';get('colorScope').onchange();assert.match(get('colorTarget').textContent,/2 cột/);fill('#ddddef');
 assert.equal(run('people[0].columnFormats.days.bg'),'#ddddef');
 assert.equal(run('people[0].columnFormats.interest.bg'),'#ddddef');
-assert.equal(run('loadPeople()[0].columnFormats.days.bg'),'#ddddef');
+assert.equal(storage.size,0); // layout is not silently saved in this browser
 // clear selected cell colors only, not row or column layers
 apply();get('clearColor').onclick();
 assert.equal(run('people[0].rows[0].format.bg'),'#ffd5d5');
 assert.equal(run('people[0].columnFormats.days.bg'),'#ddddef');
 // finish resets selection and mode
-section(0).children[0].children[1].children[1].onclick();
+section(0).children[0].children[1].children[2].onclick();
 assert.equal(count(),0);assert.equal(run('paintPersonId'),'');
 console.log('PASS: Ctrl/Cmd multi-cell, Shift rectangle, drag rectangle, tap multi, both tables, row/column dedup, color persistence and clear');
 
 // Auth role downgrade removes controls and inputs but preserves formatting.
-run("setAdminMode(false)");
+run("const publishedSnapshot=clone(people);setAdminMode(false);DASHBOARD_READY=true;people=publishedSnapshot;render()");
 const walk=node=>[node,...node.children.flatMap(walk)];
 assert.equal(walk(get("tables")).filter(el=>["button","input"].includes(el.tag)).length,0);
 assert.equal(get("adminControls").hidden,true);

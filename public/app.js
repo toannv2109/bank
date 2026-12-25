@@ -57,7 +57,8 @@ function loadColumns() {
   return clone(DEFAULT_COLUMNS);
 }
 // Mẫu cột mặc định chỉ dành cho người mới. Người hiện có dùng person.columns.
-let columns = loadColumns();
+let columns = clone(DEFAULT_COLUMNS);
+let DASHBOARD_READY = false;
 let draft = [];
 let columnOwnerId = "";
 const newId = () => globalThis.crypto?.randomUUID?.() || "id-" + Date.now() + "-" + Math.random().toString(36).slice(2);
@@ -103,7 +104,7 @@ function loadPeople() {
   } catch (_) {}
   return DEFAULT_PEOPLE.map(p => createPerson(p.name, p.rowCount, DEMO_ROW, p.id));
 }
-let people = loadPeople();
+let people = [];
 let selectedPerson = "all";
 let editingPersonId = "";
 let paintPersonId = "";
@@ -341,7 +342,7 @@ $("colorForm").onsubmit = e => { e.preventDefault(); applyColor(); };
 }
 function savePeople() {
   if (!IS_ADMIN) return;
-  try { localStorage.setItem(PEOPLE_KEY, JSON.stringify(people)); } catch (_) {}
+  if (typeof markDashboardDirty === "function") markDashboardDirty();
 }
 function refreshFilter() {
   if (selectedPerson !== "all" && !people.some(p => p.id === selectedPerson)) selectedPerson = "all";
@@ -359,7 +360,7 @@ function filteredPeople() {
   return selectedPerson === "all" ? people : people.filter(p => p.id === selectedPerson);
 }
 function showPersonDialog(id = "") {
-  if (!IS_ADMIN) return;
+  if (!IS_ADMIN || !DASHBOARD_READY) return;
   editingPersonId = id;
   const p = people.find(x => x.id === id);
   $("personTitle").textContent = p ? "Sửa người" : "Thêm người";
@@ -418,7 +419,7 @@ $("personForm").onsubmit = e => {
 $("deletePerson").onclick = () => {
   if (!IS_ADMIN) return;
   const p = people.find(x => x.id === editingPersonId);
-  if (!p || !confirm("Xóa người " + p.name + " và toàn bộ các dòng của người này?")) return;
+  if (!p || !confirm("Xóa bảng của " + p.name + " khỏi Dashboard? Dữ liệu Google Sheets không bị xóa.")) return;
   people = people.filter(x => x.id !== p.id);
   if (selectedPerson === p.id) selectedPerson = "all";
   savePeople();
@@ -434,7 +435,7 @@ function render() {
   paintToolbar = null;
   $("tables").replaceChildren();
   const shown = filteredPeople();
-  if (!shown.length) $("tables").append(make("div", IS_ADMIN ? "Chưa có người gửi. Chọn + Thêm người để bắt đầu." : "Chưa có dữ liệu tiền gửi.", "empty-state"));
+  if (!shown.length) $("tables").append(make("div", !DASHBOARD_READY ? (typeof dashboardLoading !== "undefined" && !dashboardLoading ? "Chưa tải được dữ liệu. Kiểm tra kết nối và nhấn Làm mới." : "Đang tải dữ liệu…") : IS_ADMIN ? "Chưa có bảng. Chọn + Thêm người hoặc Nhập bố cục V9." : "Chưa có bảng được công bố.", "empty-state"));
   for (const person of shown) {
     const visible = person.columns.filter(c => c.visible);
     const section = make("section", undefined, "person");
@@ -442,7 +443,7 @@ function render() {
     const personHeader = make("div", undefined, "person-header");
     const personTitle = make("div", undefined, "person-title");
     personTitle.append(make("h2", person.name));
-    if (IS_ADMIN) personTitle.append(make("span", person.rows.length + " hàng · " + visible.length + " cột", "row-count"));
+    if (IS_ADMIN) personTitle.append(make("span", person.rows.length + " hàng · " + visible.length + " cột" + (person.source ? " · Google Sheets" : " · Chưa mapping"), "row-count"));
     personHeader.append(personTitle);
     if (IS_ADMIN) {
     const headerActions = make("div", undefined, "person-actions");
@@ -462,7 +463,10 @@ function render() {
       resetPaintSelection();
       render();
     };
-    headerActions.append(customize, paint, edit);
+    const mapping = make("button", "Liên kết dữ liệu");
+    mapping.title = "Chọn sheet, cột và ô nguồn cho " + person.name;
+    mapping.onclick = () => { if (typeof showMappingDialog === "function") showMappingDialog(person.id); };
+    headerActions.append(mapping, customize, paint, edit);
     personHeader.append(headerActions);
     }
     section.append(personHeader);
@@ -472,7 +476,8 @@ function render() {
     if (!person.headerFormat || typeof person.headerFormat !== "object") person.headerFormat = {};
     const wrap = make("div", undefined, "table-scroll");
     const table = make("table");
-    const tableWidth = visible.reduce((sum, c) => sum + c.width, 0) + (IS_ADMIN ? 36 : 0);
+    const manualRows = IS_ADMIN && !person.source;
+    const tableWidth = visible.reduce((sum, c) => sum + c.width, 0) + (manualRows ? 36 : 0);
     table.style.width = tableWidth + "px";
     section.style.width = tableWidth + "px";
     section.style.maxWidth = "100%";
@@ -488,7 +493,7 @@ function render() {
       decorateColorCell(th, person, person.headerFormat, column.key, column.label, "Tiền gửi", "Tiêu đề");
       headerRow.append(th);
     }
-    if (IS_ADMIN) {
+    if (manualRows) {
     const actionCol = make("col");
     actionCol.style.width = "36px";
     cols.append(actionCol);
@@ -501,13 +506,14 @@ function render() {
     for (const item of person.rows) {
       const row = make("tr");
       for (const column of visible) {
-        const value = column.key === "name" ? person.name : item.values[column.key] ?? "—";
+        const rawValue = item.values?.[column.key];
+        const value = rawValue !== undefined && rawValue !== null ? (rawValue === "" ? "—" : rawValue) : (column.key === "name" && !column.sourceCol ? person.name : "—");
         const td = make("td", value, column.numeric ? "numeric" : "");
         td.dataset.col = column.key;
         decorateColorCell(td, person, item, column.key, column.label, "Tiền gửi", "Hàng " + (person.rows.indexOf(item) + 1));
         row.append(td);
       }
-      if (IS_ADMIN) {
+      if (manualRows) {
       const actions = make("td", undefined, "action-td");
       const del = make("button", "×");
       del.type = "button";
@@ -526,8 +532,8 @@ function render() {
     }
     if (!person.rows.length) {
       const row = make("tr");
-      const cell = make("td", IS_ADMIN ? "Chưa có hàng. Chọn + Thêm hàng." : "Chưa có khoản gửi.");
-      cell.colSpan = visible.length + (IS_ADMIN ? 1 : 0);
+      const cell = make("td", IS_ADMIN ? (person.source ? "Không có dòng dữ liệu phù hợp trong Sheet." : "Chưa có hàng. Chọn Liên kết dữ liệu.") : "Chưa có khoản gửi.");
+      cell.colSpan = visible.length + (manualRows ? 1 : 0);
       row.append(cell);
       body.append(row);
     }
@@ -536,11 +542,13 @@ function render() {
     section.append(wrap);
 
     const summaryRow = make("div", undefined, "summary-row");
-    if (IS_ADMIN) {
+    if (manualRows) {
     const add = make("button", "+ Thêm hàng", "row-button add-row");
     add.title = "Thêm riêng một hàng vào bảng khoản gửi của " + person.name;
     add.onclick = () => { person.rows.push(createRow()); savePeople(); render(); };
     summaryRow.append(add);
+    } else if (IS_ADMIN && person.source) {
+      summaryRow.append(make("span", "Thêm/xóa dòng trong Google Sheets rồi làm mới.", "source-row-hint"));
     }
     summaryRow.append(renderSummary(person));
     section.append(summaryRow);
@@ -614,6 +622,7 @@ function renderSummary(person) {
         data.columns = data.columns.filter(c => c.key !== col.key);
         for (const r of data.rows) {
           delete r.cells[col.key];
+          if (r.sources) delete r.sources[col.key];
           if (r.cellFormats) delete r.cellFormats[col.key];
         }
         if (data.columnFormats) delete data.columnFormats[col.key];
@@ -642,7 +651,7 @@ function renderSummary(person) {
     if (item.metric === "balance") row.className = "balance-row";
     for (const col of data.columns) {
       const cell = make("td", undefined, col.key === "label" ? "summary-label-cell" : "summary-value-cell");
-      if (IS_ADMIN && col.key === "label") {
+      if (IS_ADMIN && col.key === "label" && !item.sources?.label) {
         const input = make("input");
         input.type = "text";
         input.value = item.cells.label || "";
@@ -735,7 +744,7 @@ function move(i, delta) {
   renderColumns();
 }
 function showColumnDialog(personId = "") {
-  if (!IS_ADMIN) return;
+  if (!IS_ADMIN || !DASHBOARD_READY) return;
   const p = personId ? people.find(x => x.id === personId) : null;
   if (personId && !p) return;
   columnOwnerId = p ? p.id : "";
@@ -784,45 +793,36 @@ $("saveColumns").onclick = () => {
     p.columns = clone(next);
     savePeople();
   } else {
-    // Lưu bản sao cột riêng của người hiện có trước khi thay đổi mẫu.
-    savePeople();
+    // Mẫu dùng cho người mới; lưu chung khi công bố Dashboard.
     columns = clone(next);
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(columns)); } catch (_) {}
+    savePeople();
   }
   render();
   $("columnDialog").close();
 };
 }
-// Trang xem cập nhật khi dữ liệu thay đổi ở tab khác trong cùng trình duyệt.
-window.addEventListener("storage", event => {
-  if (!IS_ADMIN && (event.key === PEOPLE_KEY || event.key === STORAGE_KEY || event.key === null)) {
-    columns = loadColumns();
-    people = loadPeople();
-    render();
-  }
-});
-// Auth-client chỉ gọi hàm này sau khi kiểm tra phiên với máy chủ.
+// Auth-client gọi sau khi máy chủ xác nhận phiên. Luôn xóa dữ liệu admin khi đổi vai trò.
 function setAdminMode(enabled) {
   IS_ADMIN = enabled === true;
+  DASHBOARD_READY = false;
   document.body.dataset.mode = IS_ADMIN ? "admin" : "viewer";
   $("adminControls").hidden = !IS_ADMIN;
   $("pageTitle").textContent = IS_ADMIN ? "Quản trị sổ tiền gửi" : "Sổ tiền gửi";
-  $("pageSubtitle").textContent = IS_ADMIN ? "Dữ liệu thử lưu trên trình duyệt này" : "Xem thông tin theo từng người";
+  $("pageSubtitle").textContent = IS_ADMIN ? "Google Sheets · Bố cục và mapping" : "Xem thông tin theo từng người";
   $("loginButton").hidden = IS_ADMIN;
   $("logoutButton").hidden = !IS_ADMIN;
   paintPersonId = "";
   paintMulti = false;
   resetPaintSelection();
-  if (!IS_ADMIN) {
-    for (const id of ["columnDialog", "personDialog", "colorDialog"]) {
-      if ($(id)?.open) $(id).close();
-    }
-    editingPersonId = "";
-    columnOwnerId = "";
-    colorContext = null;
-    columns = loadColumns();
-    people = loadPeople();
+  for (const id of ["columnDialog", "personDialog", "colorDialog", "mappingDialog"]) {
+    if ($(id)?.open) $(id).close();
   }
+  editingPersonId = "";
+  columnOwnerId = "";
+  colorContext = null;
+  columns = clone(DEFAULT_COLUMNS);
+  people = [];
   render();
+  if (typeof dashboardRoleChanged === "function") dashboardRoleChanged();
 }
 render();
