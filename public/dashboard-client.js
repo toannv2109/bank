@@ -7,11 +7,13 @@ let dashboardPublishing = false;
 let dashboardLoading = false;
 let dashboardHasConfig = false;
 let mapDraft = null, mapHeaders = [], mapBusy = false, mapEpoch = 0;
+let mapLegacyKey="",mapRangeKey="";
 const dashboardErrors = {
   SHEETS_NOT_CONFIGURED:"Chưa kết nối Google Sheets. Thiết lập SHEETS_API_URL và SHEETS_API_SECRET trên Vercel.",
   SHEETS_SECRET_MISMATCH:"Mã kết nối Google Sheets không khớp. Kiểm tra SHEETS_API_SECRET.",
   SHEETS_UNAVAILABLE:"Không kết nối được Apps Script. Kiểm tra URL /exec, quyền truy cập và kết nối.",
   SOURCE_MISSING:"Không tìm thấy sheet nguồn, hoặc sheet đã bị ẩn/xóa.",
+  UPDATE_APPS_SCRIPT:"Apps Script chưa hỗ trợ vùng ô riêng. Cập nhật và deploy lại Code.gs V11 trước khi áp dụng.",
   INVALID_MAPPING:"Mapping không hợp lệ. Kiểm tra cột, dòng và địa chỉ ô.",
   KEY_COLUMN_REQUIRED:"Chọn cột xác định dòng có dữ liệu khi dùng chế độ tự động.",
   INVALID_LAYOUT:"Bố cục không hợp lệ. Kiểm tra tên, số người, số cột và độ rộng.",
@@ -103,7 +105,7 @@ function stripPersonValues(p){
   }
   return x;
 }
-function serializeDashboard(){return {columns:clone(columns).map(c=>{delete c.sourceCol;return c;}),people:people.map(stripPersonValues)};}
+function serializeDashboard(){return {columns:clone(columns).map(c=>{delete c.sourceCol;delete c.sourceRange;return c;}),people:people.map(stripPersonValues)};}
 $("refreshDashboard").onclick=()=>reloadDashboard();
 $("importV9").onclick=()=>{
   if(!IS_ADMIN||!DASHBOARD_READY)return;
@@ -111,7 +113,7 @@ $("importV9").onclick=()=>{
   columns=loadColumns();
   people=loadPeople().map(p=>{
     const x=stripPersonValues(p);delete x.source;
-    for(const c of x.columns)delete c.sourceCol;
+    for(const c of x.columns){delete c.sourceCol;delete c.sourceRange;}
     for(const r of x.summary.rows)delete r.sources;
     return x;
   });
@@ -161,17 +163,60 @@ function setMapBusy(value){
   for(const id of ["mapSheet","mapHeaderRow","mapStartRow","mapEndRow","mapKeyCol","loadMapHeaders","autoMapColumns","sequenceMapColumns","mapSummaryStart","mapSummaryRange","previewMapping","applyMapping","closeMapping"])$(id).disabled=value;
   $("mapColumnList").inert=value;$("mapSummaryList").inert=value;
 }
+function mapHasRange(c){return Object.prototype.hasOwnProperty.call(c,"sourceRange");}
+function mapUsesRanges(p){return p.columns.some(mapHasRange);}
+function mapNormalizeRange(raw){
+  const m=String(raw||"").trim().toUpperCase().replace(/\$/g,"").match(/^([A-Z]{1,3})([1-9][0-9]{0,5})(?::([A-Z]{1,3})([1-9][0-9]{0,5}))?$/);
+  if(!m||mapColNum(m[1])>100||(m[3]&&m[1]!==m[3])||Number(m[4]||m[2])<Number(m[2]))throw Object.assign(new Error(),{code:"INVALID_MAPPING"});
+  if(Number(m[4]||m[2])-Number(m[2])+1>5000)throw Object.assign(new Error(),{code:"SCAN_LIMIT"});
+  return m[1]+m[2]+":"+m[1]+(m[4]||m[2]);
+}
+function updateMapKeyOptions(){
+  if(!mapDraft)return;
+  const select=$("mapKeyCol"),ranged=mapUsesRanges(mapDraft);
+  if(ranged){
+    const mapped=mapDraft.columns.filter(c=>c.sourceCol||mapHasRange(c));
+    select.replaceChildren(mapOption("","Không lọc — giữ đủ vị trí"));
+    for(const c of mapped)select.append(mapOption(c.key,c.label));
+    if(!mapped.some(c=>c.key===mapRangeKey))mapRangeKey="";
+    select.value=mapRangeKey;
+  }else addSourceOptions(select,mapLegacyKey,"Không lọc (khi có dòng cuối)");
+  const label=select.previousElementSibling,help=select.nextElementSibling;
+  if(label)label.textContent=ranged?"Cột dùng để bỏ dòng trống (không bắt buộc khi vùng cố định)":"Cột xác định dòng có dữ liệu (ví dụ Số tiền gửi)";
+  if(help)help.textContent=ranged?"Các vùng riêng ghép theo thứ tự ô. Không lọc sẽ giữ nguyên vị trí và để trống ô thiếu. Nếu còn cột tự động, chọn cột lọc hoặc nhập dòng cuối.":"Dòng trống ở cột này sẽ không xuất hiện, kể cả khi các cột công thức đã điền sẵn.";
+}
 function renderMappingFields(){
   if(!mapDraft)return;
   const list=$("mapColumnList");list.replaceChildren();
   for(const c of mapDraft.columns){
     const row=make("div",undefined,"map-col");
     const label=make("label",c.label+(c.visible?"":" (đang ẩn)"),c.visible?"":"map-hidden");
+    const field=make("div",undefined,"map-source-field");
     const select=make("select");select.setAttribute("aria-label","Nguồn "+c.label);
     addSourceOptions(select,c.sourceCol||"",c.key==="name"?"Dùng tên người":"Không liên kết");
-    select.onchange=()=>{c.sourceCol=select.value;resetMappingPreview();};
-    row.append(label,select);list.append(row);
+    select.append(mapOption("__range__","Vùng ô riêng (ví dụ I5:I13)"));
+    if(mapHasRange(c))select.value="__range__";
+    select.onchange=()=>{
+      const wasRanged=mapUsesRanges(mapDraft);
+      if(select.value==="__range__"){
+        if(!wasRanged&&mapLegacyKey){
+          const oldKey=mapDraft.columns.find(x=>x.sourceCol===mapLegacyKey);
+          mapRangeKey=oldKey?.key||"";
+        }
+        c.sourceRange="";delete c.sourceCol;
+      }else{delete c.sourceRange;c.sourceCol=select.value;}
+      resetMappingPreview();renderMappingFields();
+    };
+    field.append(select);
+    if(mapHasRange(c)){
+      const input=make("input");input.type="text";input.maxLength=32;input.placeholder="Ví dụ I5:I13 hoặc I5";
+      input.value=c.sourceRange||"";input.setAttribute("aria-label","Vùng ô "+c.label);
+      input.oninput=()=>{c.sourceRange=input.value.trim().toUpperCase();resetMappingPreview();};
+      field.append(input);
+    }
+    row.append(label,field);list.append(row);
   }
+  updateMapKeyOptions();
   const panel=$("mapSummaryList");panel.replaceChildren();
   const table=make("table",undefined,"map-summary"),head=make("thead"),h=make("tr");
   h.append(make("th","Hàng tổng kết"));
@@ -201,9 +246,8 @@ async function loadMappingHeaders({suggest=false}={}){
     const data=await requestDashboard("headers",{sheetId:selectedSheetId(),headerRow:row});
     if(epoch!==mapEpoch||!mapDraft)return;
     mapHeaders=data.headers||[];
-    addSourceOptions($("mapKeyCol"),$("mapKeyCol").value||mapDraft.source?.keyCol||"","Chọn cột");
     renderMappingFields();mappingError();
-    if(suggest&&!mapDraft.columns.some(c=>c.sourceCol))autoMap(false);
+    if(suggest&&!mapDraft.columns.some(c=>c.sourceCol||mapHasRange(c)))autoMap(false);
   }catch(err){if(epoch===mapEpoch)mappingError(dashboardMessage(err));}
   finally{if(epoch===mapEpoch)setMapBusy(false);}
 }
@@ -212,13 +256,14 @@ function autoMap(sequence=false){
   const aliases={name:["name","ten","ho va ten","nguoi gui","ten nguoi"],amount:["so tien gui","tien gui","so tien","goc"],start:["ngay gui","ngay bat dau"],today:["ngay hien tai","hom nay"],days:["so ngay da gui","so ngay"],interest:["lai","tien lai"],end:["ngay rut"],received:["lai nhan","lai da rut","da nhan"]};
   let matched=0;
   mapDraft.columns.forEach((c,i)=>{
+    if(mapHasRange(c))return;
     if(sequence){c.sourceCol=mapHeaders[i]?.letter||"";if(c.sourceCol)matched++;return;}
     const labels=new Set([c.label,...(aliases[c.key]||[])].map(mapText));
     const found=mapHeaders.filter(h=>h.label&&labels.has(mapText(h.label)));
     if(found.length===1){c.sourceCol=found[0].letter;matched++;}
   });
   const preferred=mapDraft.columns.find(c=>c.key==="amount"&&c.sourceCol)||mapDraft.columns.find(c=>c.sourceCol&&c.key!=="name");
-  if(!$("mapKeyCol").value&&preferred)$("mapKeyCol").value=preferred.sourceCol;
+  if(!mapLegacyKey&&preferred)mapLegacyKey=preferred.sourceCol;
   renderMappingFields();resetMappingPreview();
   mappingError(matched?"Đã map "+matched+" cột. Kiểm tra lại trước khi áp dụng.":"Không tìm thấy tiêu đề trùng. Chọn cột thủ công.");
 }
@@ -232,7 +277,7 @@ async function showMappingDialog(id){
   $("mapStartRow").value=p.source?.startRow||2;
   $("mapEndRow").value=p.source?.endRow||"";
   $("mapSummaryStart").value="";
-  addSourceOptions($("mapKeyCol"),p.source?.keyCol||"","Chọn cột");
+  mapLegacyKey=p.source?.keyCol||"";mapRangeKey=p.source?.keyField||"";
   renderMappingFields();resetMappingPreview();mappingError("Đang tải danh sách sheet…");
   $("mappingDialog").showModal();setMapBusy(true);
   try{
@@ -248,9 +293,9 @@ async function showMappingDialog(id){
 $("mapSheet").onchange=()=>{
   if(!mapDraft)return;
   mapDraft.source=null;
-  for(const c of mapDraft.columns)delete c.sourceCol;
+  for(const c of mapDraft.columns){delete c.sourceCol;delete c.sourceRange;}
   for(const r of mapDraft.summary.rows)r.sources={};
-  mapHeaders=[];addSourceOptions($("mapKeyCol"),"","Chọn cột");renderMappingFields();resetMappingPreview();
+  mapHeaders=[];mapLegacyKey="";mapRangeKey="";renderMappingFields();resetMappingPreview();
   loadMappingHeaders({suggest:true});
 };
 $("loadMapHeaders").onclick=()=>loadMappingHeaders({suggest:false});
@@ -259,7 +304,7 @@ $("sequenceMapColumns").onclick=()=>autoMap(true);
 $("mapHeaderRow").onchange=resetMappingPreview;
 $("mapStartRow").onchange=resetMappingPreview;
 $("mapEndRow").onchange=resetMappingPreview;
-$("mapKeyCol").onchange=resetMappingPreview;
+$("mapKeyCol").onchange=()=>{if(mapUsesRanges(mapDraft))mapRangeKey=$("mapKeyCol").value;else mapLegacyKey=$("mapKeyCol").value;resetMappingPreview();};
 $("mapSummaryRange").onclick=()=>{
   if(!mapDraft)return;
   const m=$("mapSummaryStart").value.trim().toUpperCase().match(/^([A-Z]{1,3})([1-9][0-9]{0,5})$/);
@@ -276,9 +321,11 @@ function mappingCandidate(){
   const sheetId=selectedSheetId(),headerRow=Number($("mapHeaderRow").value),startRow=Number($("mapStartRow").value),endRow=$("mapEndRow").value.trim()===""?0:Number($("mapEndRow").value),keyCol=$("mapKeyCol").value;
   if(sheetId===null||!Number.isInteger(sheetId)||!Number.isInteger(headerRow)||!Number.isInteger(startRow)||headerRow<1||startRow<=headerRow||
     !Number.isInteger(endRow)||endRow<0||(endRow&&endRow<startRow))throw Object.assign(new Error(),{code:"INVALID_MAPPING"});
-  if(!endRow&&!keyCol)throw Object.assign(new Error(),{code:"KEY_COLUMN_REQUIRED"});
-  if(!mapDraft.columns.some(c=>c.visible&&c.sourceCol))throw Object.assign(new Error(),{code:"INVALID_MAPPING"});
-  const p=clone(mapDraft);p.source={sheetId,headerRow,startRow,endRow,keyCol};
+  const p=clone(mapDraft),ranged=mapUsesRanges(p),common=p.columns.some(c=>c.sourceCol);
+  for(const c of p.columns)if(mapHasRange(c)){c.sourceRange=mapNormalizeRange(c.sourceRange);delete c.sourceCol;}
+  if(!endRow&&(!ranged||common)&&!keyCol)throw Object.assign(new Error(),{code:"KEY_COLUMN_REQUIRED"});
+  if(!p.columns.some(c=>c.visible&&(c.sourceCol||c.sourceRange)))throw Object.assign(new Error(),{code:"INVALID_MAPPING"});
+  p.source={sheetId,headerRow,startRow,endRow,keyCol:ranged?mapLegacyKey:keyCol,...(ranged&&keyCol?{keyField:keyCol}:{})};
   return stripPersonValues(p);
 }
 function renderMappingPreview(person){
@@ -308,10 +355,11 @@ async function runMapping(apply){
   try{
     const data=await requestDashboard("preview",{person});
     if(epoch!==mapEpoch||!IS_ADMIN||!mapDraft)return;
+    if(person.columns.some(c=>c.sourceRange&&data.person.columns.find(x=>x.key===c.key)?.sourceRange!==c.sourceRange))throw Object.assign(new Error(),{code:"UPDATE_APPS_SCRIPT"});
     if(apply){
       const i=people.findIndex(p=>p.id===data.person.id);if(i<0)return;
-      // Migrate V9 manual row colors by displayed row position on first mapping.
-      if(!people[i].source){
+      // Migrate row colors by displayed position when changing alignment modes.
+      if(!people[i].source||mapUsesRanges(people[i])!==mapUsesRanges(data.person)){
         const previous=people[i].rows||[];
         for(let j=0;j<data.person.rows.length&&j<previous.length;j++){
           if(previous[j].format)data.person.rows[j].format=clone(previous[j].format);

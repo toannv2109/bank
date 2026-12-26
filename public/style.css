@@ -241,3 +241,7 @@ body[data-mode="viewer"] #adminControls { display: none !important; }
 #mappingPreview table { min-width:400px; }
 #mappingPreview th,#mappingPreview td { font-size:12px; padding:5px; }
 @media(max-width:600px) { .mapping-grid { grid-template-columns: 1fr; } .mapping-content {padding:12px;} .source-status{padding:8px 14px 0;} .map-col{grid-template-columns: 1fr 1.4fr;} }
+
+/* V11: per-column source and optional vertical range. */
+.map-source-field { display:grid; gap:5px; min-width:0; }
+.map-source-field select,.map-source-field input { width:100%; min-width:0; }
