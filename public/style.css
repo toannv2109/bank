@@ -242,6 +242,14 @@ body[data-mode="viewer"] #adminControls { display: none !important; }
 #mappingPreview th,#mappingPreview td { font-size:12px; padding:5px; }
 @media(max-width:600px) { .mapping-grid { grid-template-columns: 1fr; } .mapping-content {padding:12px;} .source-status{padding:8px 14px 0;} .map-col{grid-template-columns: 1fr 1.4fr;} }
 
-/* V11: per-column source and optional vertical range. */
-.map-source-field { display:grid; gap:5px; min-width:0; }
+/* V11.1: mapping label, source selector and range input on the same line. */
+.map-col { grid-template-columns: minmax(100px,1fr) minmax(0,2.5fr); }
+.map-source-field { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; align-items:center; min-width:0; }
+.map-source-field select { grid-column:1; }
+.map-source-field input { grid-column:2; text-transform:uppercase; }
+@media(max-width:600px) {
+  .map-col { grid-template-columns:minmax(70px,1fr) minmax(0,2.4fr); gap:6px; }
+  .map-source-field { gap:6px; }
+  .map-source-field select,.map-source-field input { padding:7px 5px; font-size:12px; }
+}
 .map-source-field select,.map-source-field input { width:100%; min-width:0; }
